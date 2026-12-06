@@ -51,7 +51,7 @@
     "eslint-plugin-prettier": "^5.5.5",
     "fast-xml-parser": "^5.5.7",
     "form-data": "^4.0.0",
-    "glob": "^7.2.0",
+    "glob": "^14.0.6",
     "http-string-parser": "^0.0.6",
     "husky": "^9.1.7",
     "jest": "^30.3.0",
