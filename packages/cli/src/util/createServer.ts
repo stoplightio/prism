@@ -2,7 +2,7 @@ import { createLogger } from '@stoplight/prism-core';
 import { IHttpConfig, IHttpRequest } from '@stoplight/prism-http';
 import { createServer as createHttpServer } from '@stoplight/prism-http-server';
 import * as chalk from 'chalk';
-import cluster from 'node:cluster';
+import * as clusterModule from 'node:cluster';
 import * as E from 'fp-ts/Either';
 import { pipe } from 'fp-ts/function';
 import * as pino from 'pino';
@@ -22,6 +22,11 @@ type PrismLogDescriptor = pino.LogDescriptor & {
   offset?: number;
   input: IHttpRequest;
 };
+
+// Node's `cluster` module has no `default` export and this package is compiled without esModuleInterop, so a default
+// import of it is undefined at runtime (#2763). Use the module itself, and `default` only where a loader provides it.
+type Cluster = typeof clusterModule.default;
+const cluster: Cluster = (clusterModule as { default?: Cluster }).default ?? (clusterModule as unknown as Cluster);
 
 signale.config({ displayTimestamp: true });
 
