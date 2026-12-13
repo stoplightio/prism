@@ -280,6 +280,51 @@ describe('findContentByMediaTypeOrFirst()', () => {
   });
 });
 
+describe('findContentByMediaTypeOrFirst() with versioned media types', () => {
+  const v2: IMediaTypeContent = { id: 'v2', mediaType: 'application/vnd.stuff.v2+json' };
+  const v1: IMediaTypeContent = { id: 'v1', mediaType: 'application/vnd.stuff.v1+json' };
+  const plain: IMediaTypeContent = { id: 'json', mediaType: 'application/json' };
+
+  it('prefers the content with the same media type over an earlier one that only matches by suffix', () => {
+    const found = findContentByMediaTypeOrFirst([v2, v1, plain], 'application/vnd.stuff.v1+json');
+
+    assertSome(found, ({ content }) => expect(content).toBe(v1));
+  });
+
+  it('ignores parameters when looking for the same media type', () => {
+    const found = findContentByMediaTypeOrFirst([v2, v1], 'application/vnd.stuff.v1+json; charset=utf-8');
+
+    assertSome(found, ({ content }) => expect(content).toBe(v1));
+  });
+
+  it('still falls back to a suffix match when no content has the same media type', () => {
+    const found = findContentByMediaTypeOrFirst([plain, v2], 'application/vnd.stuff.v3+json');
+
+    assertSome(found, ({ content }) => expect(content).toBe(plain));
+  });
+});
+
+describe('validate() with versioned media types', () => {
+  const schemaV1: JSONSchema = { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] };
+  const schemaV2: JSONSchema = { type: 'object', properties: { title: { type: 'string' } }, required: ['title'] };
+  const specs: IMediaTypeContent[] = [
+    { id: 'v2', mediaType: 'application/vnd.stuff.v2+json', schema: schemaV2 },
+    { id: 'v1', mediaType: 'application/vnd.stuff.v1+json', schema: schemaV1 },
+  ];
+
+  it('validates a v1 body against the v1 schema, not the first content', () => {
+    const actual = validate({ name: 'fluffy' }, specs, ValidationContext.Output, 'application/vnd.stuff.v1+json');
+
+    assertRight(actual);
+  });
+
+  it('reports a v1 body that does not match the v1 schema', () => {
+    const actual = validate({ title: 'fluffy' }, specs, ValidationContext.Output, 'application/vnd.stuff.v1+json');
+
+    assertLeft(actual);
+  });
+});
+
 describe('decodeUriEntities', () => {
   it('should decode both key and value', () => {
     const target = { 'profile%2DImage': 'outer%20space' };
