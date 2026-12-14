@@ -2,6 +2,7 @@ import { IPrismDiagnostic, ValidatorFn } from '@stoplight/prism-core';
 import {
   DiagnosticSeverity,
   Dictionary,
+  IHttpHeaderParam,
   IHttpOperation,
   IHttpOperationRequestBody,
   IHttpOperationResponse,
@@ -115,6 +116,38 @@ const validateInputBody = (
     )
   );
 
+// The OpenAPI specification requires header parameters named Accept, Content-Type
+// or Authorization to be ignored: https://spec.openapis.org/oas/v3.1.0#parameter-object
+const IGNORED_REQUEST_HEADER_PARAMS = new Set(['accept', 'content-type', 'authorization']);
+
+const validateInputHeaders = (
+  headers: IHttpNameValue,
+  specs: IHttpHeaderParam[] | undefined,
+  bundle: unknown
+): E.Either<NonEmptyArray<IPrismDiagnostic>, unknown> => {
+  if (!specs) {
+    return E.right(undefined);
+  }
+
+  let hasIgnoredParam = false;
+  for (let i = 0; i < specs.length; i++) {
+    if (IGNORED_REQUEST_HEADER_PARAMS.has(specs[i].name.toLowerCase())) {
+      hasIgnoredParam = true;
+      break;
+    }
+  }
+
+  if (!hasIgnoredParam) {
+    return validateHeaders(headers, specs, ValidationContext.Input, bundle);
+  }
+
+  const relevantSpecs = specs.filter(({ name }) => !IGNORED_REQUEST_HEADER_PARAMS.has(name.toLowerCase()));
+
+  return relevantSpecs.length === 0
+    ? E.right(undefined)
+    : validateHeaders(headers, relevantSpecs, ValidationContext.Input, bundle);
+};
+
 export const validateInput: ValidatorFn<IHttpOperation, IHttpRequest> = ({ resource, element }) => {
   const { request } = resource;
   const { body } = element;
@@ -127,9 +160,7 @@ export const validateInput: ValidatorFn<IHttpOperation, IHttpRequest> = ({ resou
       request =>
         sequenceValidation(
           validateInputBody(O.fromNullable(request.body), bundle, body, element.headers || {}),
-          request.headers
-            ? validateHeaders(element.headers || {}, request.headers, ValidationContext.Input, bundle)
-            : E.right(undefined),
+          validateInputHeaders(element.headers || {}, request.headers, bundle),
           request.query
             ? validateQuery(element.url.query || {}, request.query, ValidationContext.Input, bundle)
             : E.right(undefined),
