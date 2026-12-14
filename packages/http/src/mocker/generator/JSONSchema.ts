@@ -1,4 +1,4 @@
-import { faker } from '@faker-js/faker';
+import { allFakers, faker } from '@faker-js/faker';
 import { cloneDeep } from 'lodash';
 import { JSONSchema } from '../../types';
 
@@ -46,7 +46,20 @@ const JSON_SCHEMA_FAKER_DEFAULT_OPTIONS = Object.fromEntries([
   ['omitNulls', false],
 ]);
 
+export function setGeneratorLocale(locale: string) {
+  const localized = (allFakers as Record<string, typeof faker>)[locale];
+  if (!localized) {
+    throw new Error(`Unknown locale "${locale}" for x-json-schema-faker`);
+  }
+  // necessary as workaround broken types in json-schema-faker
+  // @ts-ignore
+  JSONSchemaFaker.extend('faker', () => localized);
+}
+
 export function resetGenerator() {
+  // necessary as workaround broken types in json-schema-faker
+  // @ts-ignore
+  JSONSchemaFaker.extend('faker', () => faker);
   // necessary as workaround broken types in json-schema-faker
   // @ts-ignore
   JSONSchemaFaker.option({
