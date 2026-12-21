@@ -153,10 +153,20 @@ export function decodeUriEntities(target: Dictionary<string>, mediaType: string)
   }, {});
 }
 
+const withoutParameters = (mediaType: string) => mediaType.split(';')[0].trim().toLowerCase();
+
 export function findContentByMediaTypeOrFirst(specs: IMediaTypeContent[], mediaType: string) {
   return pipe(
     specs,
-    A.findFirst(spec => wildcardMediaTypeMatch(mediaType, spec.mediaType)),
+    // The same media type wins over an earlier one that only matches by suffix,
+    // so `application/vnd.x.v1+json` is not validated against `...v2+json`.
+    A.findFirst(spec => withoutParameters(spec.mediaType) === withoutParameters(mediaType)),
+    O.alt(() =>
+      pipe(
+        specs,
+        A.findFirst(spec => wildcardMediaTypeMatch(mediaType, spec.mediaType))
+      )
+    ),
     O.alt(() => A.head(specs)),
     O.map(content => ({ mediaType, content }))
   );
