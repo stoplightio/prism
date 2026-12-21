@@ -1,7 +1,13 @@
 import { IPrismDiagnostic } from '@stoplight/prism-core';
-import { DiagnosticSeverity, IHttpOperation, HttpParamStyles, IMediaTypeContent } from '@stoplight/types';
+import {
+  DiagnosticSeverity,
+  IHttpHeaderParam,
+  IHttpOperation,
+  HttpParamStyles,
+  IMediaTypeContent,
+} from '@stoplight/types';
 import * as E from 'fp-ts/Either';
-import { IHttpRequest } from '../../types';
+import { IHttpNameValue, IHttpRequest } from '../../types';
 import * as validators from '../validators';
 import * as validator from '../';
 import { assertRight, assertLeft } from '@stoplight/prism-core/src/__tests__/utils';
@@ -181,6 +187,84 @@ describe('HttpValidator', () => {
         });
       });
     });
+  });
+
+  describe('validator.validateInput() reserved request header params', () => {
+    beforeAll(() => jest.restoreAllMocks());
+    afterAll(() => jest.restoreAllMocks());
+
+    const validateWithHeaderParams = (params: IHttpHeaderParam[], headers?: IHttpNameValue) =>
+      validator.validateInput({
+        resource: {
+          method: 'get',
+          path: '/',
+          id: '1',
+          request: { headers: params },
+          responses: [{ id: faker.word.sample(), code: '200' }],
+        },
+        element: { method: 'get', url: { path: '/' }, headers },
+      });
+
+    it.each(['Authorization', 'AUTHORIZATION', 'authorization'])('does not validate a header param named %s', name =>
+      assertRight(
+        validateWithHeaderParams(
+          [
+            {
+              id: faker.word.sample(),
+              name,
+              style: HttpParamStyles.Simple,
+              required: true,
+              schema: { type: 'string', format: 'uuid' },
+            },
+          ],
+          { authorization: 'Basic abc' }
+        )
+      )
+    );
+
+    it('does not validate a Content-Type header param declared in mixed case', () =>
+      assertRight(
+        validateWithHeaderParams(
+          [
+            {
+              id: faker.word.sample(),
+              name: 'Content-Type',
+              style: HttpParamStyles.Simple,
+              schema: { type: 'string', enum: ['application/json'] },
+            },
+          ],
+          { 'content-type': 'text/plain' }
+        )
+      ));
+
+    it('does not require a missing Accept header param', () =>
+      assertRight(
+        validateWithHeaderParams([
+          {
+            id: faker.word.sample(),
+            name: 'Accept',
+            style: HttpParamStyles.Simple,
+            required: true,
+            schema: { type: 'string' },
+          },
+        ])
+      ));
+
+    it('still validates header params that are not reserved', () =>
+      assertLeft(
+        validateWithHeaderParams(
+          [
+            {
+              id: faker.word.sample(),
+              name: 'x-id',
+              style: HttpParamStyles.Simple,
+              schema: { type: 'string', format: 'uuid' },
+            },
+          ],
+          { 'x-id': 'not-a-uuid' }
+        ),
+        error => expect(error).toContainEqual(expect.objectContaining({ path: ['header', 'x-id'], code: 'format' }))
+      ));
   });
 
   describe('validateOutput()', () => {
