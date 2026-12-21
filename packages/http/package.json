@@ -13,7 +13,7 @@
     "/dist"
   ],
   "engines": {
-    "node": ">=26.13"
+    "node": ">=26.15"
   },
   "dependencies": {
     "@faker-js/faker": "^10.4.0",

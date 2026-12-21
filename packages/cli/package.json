@@ -33,7 +33,7 @@
     "@faker-js/faker": "^10.6.0"
   },
   "engines": {
-    "node": ">=26.13"
+    "node": ">=26.15"
   },
   "files": [
     "/dist"

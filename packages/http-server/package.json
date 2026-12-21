@@ -10,7 +10,7 @@
     "url": "https://github.com/stoplightio/prism.git"
   },
   "engines": {
-    "node": ">=26.13"
+    "node": ">=26.15"
   },
   "files": [
     "/dist"
