@@ -1,6 +1,6 @@
 import { get } from 'lodash';
 import { JSONSchema } from '../../../types';
-import { generate, sortSchemaAlphabetically } from '../JSONSchema';
+import { generate, resetGenerator, setGeneratorLocale, sortSchemaAlphabetically } from '../JSONSchema';
 import { assertRight, assertLeft } from '@stoplight/prism-core/src/__tests__/utils';
 import { IHttpOperation } from '@stoplight/types';
 
@@ -211,6 +211,41 @@ describe('JSONSchema generator', () => {
       Object.defineProperty(schema.properties, 'name', { writable: false });
 
       return expect(generate(operation, {}, schema)).toBeTruthy();
+    });
+  });
+
+  describe('setGeneratorLocale()', () => {
+    const operation = {} as IHttpOperation;
+    const schema: JSONSchema & any = {
+      type: 'object',
+      properties: {
+        name: { type: 'string', 'x-faker': 'person.lastName' },
+      },
+      required: ['name'],
+    };
+    const nonAscii = /[^\x00-\x7F]/;
+
+    afterEach(() => resetGenerator());
+
+    it('generates values in the given locale', () => {
+      setGeneratorLocale('ja');
+
+      assertRight(generate(operation, {}, schema), instance => {
+        expect(nonAscii.test(get(instance, 'name', ''))).toBeTruthy();
+      });
+    });
+
+    it('goes back to the default locale after a reset', () => {
+      setGeneratorLocale('ja');
+      resetGenerator();
+
+      assertRight(generate(operation, {}, schema), instance => {
+        expect(nonAscii.test(get(instance, 'name', ''))).toBeFalsy();
+      });
+    });
+
+    it('throws for an unknown locale', () => {
+      expect(() => setGeneratorLocale('xx')).toThrow('Unknown locale "xx"');
     });
   });
 

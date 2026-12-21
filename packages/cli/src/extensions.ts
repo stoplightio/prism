@@ -3,7 +3,7 @@ import { decycle } from '@stoplight/json';
 import { get, camelCase, forOwn } from 'lodash';
 import { JSONSchemaFaker } from 'json-schema-faker';
 import type { JSONSchemaFakerOptions } from 'json-schema-faker';
-import { resetJSONSchemaGenerator } from '@stoplight/prism-http';
+import { resetJSONSchemaGenerator, setJSONSchemaGeneratorLocale } from '@stoplight/prism-http';
 
 export async function configureExtensionsUserProvided(
   specFilePathOrObject: string | object,
@@ -27,9 +27,7 @@ export async function configureExtensionsUserProvided(
 
 function setFakerValue(option: string, value: any) {
   if (option === 'locale') {
-    // necessary as workaround broken types in json-schema-faker
-    // @ts-ignore
-    return JSONSchemaFaker.locate('faker').setLocale(value);
+    return setJSONSchemaGeneratorLocale(value);
   }
   // necessary as workaround broken types in json-schema-faker
   // @ts-ignore
