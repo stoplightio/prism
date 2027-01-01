@@ -199,4 +199,39 @@ describe('runCallback()', () => {
       expect(fetch).toHaveBeenCalledWith('http://example.com/get/200/5/weird/content', { method: 'get' });
     });
   });
+
+  describe('callback path uses runtime expressions from a urlencoded request body', () => {
+    it('resolves $request.body expressions when the body is a deserialized object', async () => {
+      const headers = { 'content-type': 'application/json' };
+      (fetch as unknown as jest.Mock).mockResolvedValue({
+        status: 200,
+        headers: { get: (n: string) => headers[n], raw: () => mapValues(headers, (h: string) => h.split(' ')) },
+        json: jest.fn().mockResolvedValue({ test: 'test' }),
+      } as any);
+
+      await runCallback({
+        callback: {
+          key: 'test callback',
+          method: 'post',
+          path: '{$request.body#/url}?token={$request.body#/token}',
+          id: '1',
+          responses: [{ id: faker.word.sample(), code: '200' }],
+        },
+        request: {
+          body: { url: 'http://localhost:4011/notify', token: 'secret' },
+          headers: {
+            'content-type': 'application/x-www-form-urlencoded',
+          },
+          method: 'post',
+          url: { path: '/invoices/123/subscribe' },
+        },
+        response: {
+          statusCode: 200,
+          body: { id: 5 },
+        },
+      })(logger)();
+
+      expect(fetch).toHaveBeenCalledWith('http://localhost:4011/notify?token=secret', { method: 'post' });
+    });
+  });
 });
